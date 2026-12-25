@@ -197,6 +197,9 @@ Measured on real OpenSourceSDRLab B210 Kintex-7 hardware (`XC7K325T-2FBG676I`, U
 | **Full-duplex 1R1T** | **1** | **`sc12`** | **61.44 MS/s** | **369.47 MB/s** | **`0/0/0/0/0/0/0`** | **PASS** |
 | **Full-duplex 2R2T** | **2** | **`sc12`** | **30.72 MS/s ×2** | **369.47 MB/s** | **`0/0/0/0/0/0/0`** | **PASS** |
 
+- **10-Minute Continuous Stability Soak Test (184.3 GB total, 0 errors):**
+  - 5 min full-bandwidth RX `61.44 MS/s` `sc16` (`245.76 MB/s`, 73.7 GB): **`O=0, D=0, GAP=0, TO=0`** (`AD9361`: `36.7 °C -> 41.6 °C`)
+  - 5 min full-bandwidth Full-Duplex `61.44 MS/s` `sc12` (`368.65 MB/s`, 110.6 GB): **`O=0, D=0, GAP=0, TO=0, U=0, S=0, L=0`** (`AD9361`: `41.6 °C -> 48.7 °C`)
 - **Over-the-Air RF Verification (`104.311 MHz` FM broadcast, `CH=0 RX2`, `decim=16` via `open_hbdec47` + CIC + CORDIC):**
   - `sc16`: `19.000 kHz` stereo pilot locked at **+39.9 dB SNR** (57 kHz RDS `+4.6 dB`)
   - `sc12`: `19.000 kHz` stereo pilot locked at **+39.4 dB SNR** (57 kHz RDS `+3.1 dB`)
@@ -210,12 +213,6 @@ Compile the benchmark tool locally with:
 ```bash
 g++ -O2 -std=c++17 tools/bench_b210.cpp -luhd -pthread -o tools/bench_b210
 ```
-
----
-
-## RF Safety
-
-- Always use a dummy load / attenuator or `0 dB` TX gain with zero-amplitude waveforms when running throughput tests.
 
 ---
 
