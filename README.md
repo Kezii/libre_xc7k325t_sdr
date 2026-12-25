@@ -21,7 +21,7 @@ Host PC (Linux / UHD / SoapySDR)
 │  • 39.9 KB firmware (4.5× smaller than stock 182 KB)     │
 │  • Zero-copy AUTO DMA (8×16 KB TX + 8×16 KB RX)          │
 │  • Optional composite USB CDC-ACM debug serial console   │
-│  • Optional `allow-eeprom-write` feature for EEPROM ops  │
+│  • Full UHD B200 vendor protocol (VREQ 1:1 parity)       │
 └───────────────────────────┬──────────────────────────────┘
                             │  32-bit @ 100 MHz GPIF II (400 MB/s)
                             ▼
@@ -66,7 +66,6 @@ Host PC (Linux / UHD / SoapySDR)
    Because the AD9361 ADC/DAC is natively 12-bit, `sc16` wastes 25% of USB/GPIF bandwidth on 4 padding bits per I/Q component at `decim=1`. Lossless `sc12` cuts wire bandwidth by 25%, unlocking **full 61.44 MS/s 1R1T** and **full 30.72 MS/s × 2 2R2T simultaneous RX+TX** (`369.47 MB/s` over USB 3.0) with zero errors.
 3. **Lightweight, Flexible Rust + Embassy FX3 Firmware (`39.9 KB`):**
    - `bMaxBurst = 15` (16 KB USB 3.0 SuperSpeed bursts) and `8 × 16 KB` AUTO DMA rings in both directions (`256 KB` SRAM total).
-   - **Optional EEPROM write support:** Vendor command `0xBA` (`VREQ_EEPROM_WRITE`) is disabled by default; enable it with `--features allow-eeprom-write` when programming the board's I2C EEPROM.
    - **Composite USB devices:** Build with `--features cdc-debug` (`make -C firmware cdc`) to expose a Linux `/dev/ttyACM0` debug console alongside all 5 UHD interfaces over the same USB 3.0 link.
 4. **Onboard GNSS (`u-blox MAX-M10S`) with Auto-Baud UART & Hardware 1PPS:**
    - Enabled by default (`ENABLE_GNSS_UART=1`, pins `A14`/`B14` with `PULLTYPE PULLUP`).
@@ -126,23 +125,39 @@ Output:
 
 ---
 
-## Loading & Usage
+## Installing System-Wide (UHD & SoapySDR)
+
+UHD automatically loads `usrp_b200_fw.hex` and `usrp_b210_fpga.bin` from `/usr/share/uhd/images/` whenever any UHD or SoapySDR application opens the B210. To make these open-source binaries the system-wide default (keeping backups of the stock files):
 
 ```bash
-# Optional: reset FX3 to bootloader if another runtime FW is already loaded
-/usr/lib/uhd/utils/b2xx_fx3_utils -D
+# Back up original stock images (once)
+sudo cp -n /usr/share/uhd/images/usrp_b200_fw.hex /usr/share/uhd/images/usrp_b200_fw.stock.hex
+sudo cp -n /usr/share/uhd/images/usrp_b210_fpga.bin /usr/share/uhd/images/usrp_b210_fpga.kintex7-stock.bin
 
-# Load Rust/Embassy FX3 firmware + OpenXC7 Kintex-7 gateware via UHD
-uhd_usrp_probe --args="fw=$(pwd)/firmware/build/usrp_b200_fw.hex,fpga=$(pwd)/gateware/build/usrp_b210_fpga.bin"
+# Install the open-source FX3 firmware and Kintex-7 gateware
+sudo install -m 0644 firmware/build/usrp_b200_fw.hex /usr/share/uhd/images/usrp_b200_fw.hex
+sudo install -m 0644 gateware/build/usrp_b210_fpga.bin /usr/share/uhd/images/usrp_b210_fpga.bin
+
+# Optional: also install the composite UHD + CDC-ACM firmware
+sudo install -m 0644 firmware/build/usrp_b200_fw_cdc.hex /usr/share/uhd/images/usrp_b200_fw_cdc.hex
+```
+
+After installation, all tools (`uhd_usrp_probe`, GNU Radio, SoapySDR, SDR++, Gqrx, etc.) pick them up automatically without extra arguments:
+
+```bash
+# Reset FX3 if another firmware is currently loaded, then probe
+/usr/lib/uhd/utils/b2xx_fx3_utils -D
+uhd_usrp_probe
 
 # Optional: configure onboard u-blox MAX-M10S talker ID ($GP) for stock UHD gps_gpgga/gps_gprmc sensors
 python3 tools/gnss_ubx_init.py
 ```
 
-### Flashing Notes
+Or load directly from the build tree without installing system-wide:
 
-- **Kintex-7 FPGA:** The B210 board has no SPI configuration flash attached to the FPGA (`M[2:0] = 111`, Slave Serial only), so the FPGA bitstream (`.bin`) is always loaded over USB via the FX3 at runtime (same as stock Vivado bitstreams).
-- **FX3 I2C EEPROM (`AT24C256C`, 32 KB):** To enable I2C EEPROM writes (`VREQ_EEPROM_WRITE` `0xBA`, e.g., for `usrp_burn_mb_eeprom` or `b2xx_fx3_utils -B`), build the firmware with `CARGO_FLAGS="--features allow-eeprom-write"`. Note that the `AT24C256C` reserves `0x7F00..0x7FFF` for UHD board metadata, leaving `32,512` bytes (`0x0000..0x7EFF`) for a Cypress `.img` boot image (whereas the full runtime firmware `.elf` is currently ~40 KB).
+```bash
+uhd_usrp_probe --args="fw=$(pwd)/firmware/build/usrp_b200_fw.hex,fpga=$(pwd)/gateware/build/usrp_b210_fpga.bin"
+```
 
 ### Stock SoapySDR Usage (`wirefmt=sc12`)
 
