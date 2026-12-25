@@ -55,7 +55,7 @@ Host PC (Linux / UHD / SoapySDR)
 | `gateware/rtl/board/` | OpenSourceSDRLab B210 Kintex-7 board helpers (`edge_detect.v`, `pps_switch.v`) |
 | `gateware/constraints/` | OpenXC7 XDC constraints (`b210_openxc7.xdc` + optional `b210_openxc7_gnss.xdc`) |
 | `gateware/tb/` | Self-checking Icarus Verilog testbenches (7 testbenches + `hb47.coe` bit-exact verifier) |
-| `tools/` | `gpif_gen.py` (GPIF II XML-to-Rust compiler), `bit2bin.py` (`.bit` → raw `.bin` + `bitread` verifier), `audit_fasm.py` (electrical/pinout safety auditor), `bench_b210.cpp` (UHD throughput & integrity benchmark) |
+| `tools/` | `gpif_gen.py` (GPIF II XML-to-Rust compiler), `bit2bin.py` (`.bit` → raw `.bin` + `bitread` verifier), `audit_fasm.py` (electrical/pinout safety auditor), `gnss_ubx_init.py` (volatile RAM-only u-blox MAX-M10S UHD/1PPS setup), `bench_b210.cpp` (UHD throughput & integrity benchmark) |
 
 ---
 
@@ -69,7 +69,11 @@ Host PC (Linux / UHD / SoapySDR)
    - `bMaxBurst = 15` (16 KB USB 3.0 SuperSpeed bursts) and `8 × 16 KB` AUTO DMA rings in both directions (`256 KB` SRAM total).
    - **EEPROM write protection by default:** Vendor command `0xBA` returns STALL unless compiled with `--features allow-eeprom-write`.
    - **Composite USB devices:** Build with `--features cdc-debug` (`make -C firmware cdc`) to expose a Linux `/dev/ttyACM0` debug console alongside all 5 UHD interfaces over the same USB 3.0 link.
-4. **OpenXC7 / Yosys Clean-Room Hardening:**
+4. **Onboard GNSS (`u-blox MAX-M10S`) with Auto-Baud UART & Hardware 1PPS:**
+   - Enabled by default (`ENABLE_GNSS_UART=1`, pins `A14`/`B14` with `PULLTYPE PULLUP`).
+   - `gateware/rtl/open_ip/cvita_uart.v` passively auto-detects `9600 / 38400 / 115200 bps`, locking automatically onto the factory 9600 bps MAX-M10S NMEA stream even though UHD sends 115200 bps, while remaining 100% compatible with 115200 bps Jackson Labs GPSDOs.
+   - `tools/gnss_ubx_init.py` sends a volatile RAM-only `UBX-CFG-VALSET` switching the MAX-M10S talker ID from `$GN` to `$GP` (enabling stock UHD `gps_gpgga`, `gps_gprmc`, `gps_time`, `gps_locked` sensors) and optionally enabling unlocked 1PPS (`--unlocked-pps`).
+5. **OpenXC7 / Yosys Clean-Room Hardening:**
    - Avoids `nextpnr-xilinx` `SRLC32E` `WEMUX.CE`/`DOUTMUX.MC31` silicon bugs via `RAM32M` FWFT `axi_fifo_short`, register `srl`, and `-nosrl`.
    - Fixes Yosys unconnected `.reset` X-propagation on `clip_reg` (which otherwise folds `ddc_chain` strobe to `0`).
    - Replaces `BUFR` (missing from Kintex-7 chipdb) with balanced `IBUF -> BUFG / BUFGCE` clocking.
@@ -176,6 +180,10 @@ Measured on real OpenSourceSDRLab B210 Kintex-7 hardware (`XC7K325T-2FBG676I`, U
 - **Over-the-Air RF Verification (`104.311 MHz` FM broadcast, `CH=0 RX2`, `decim=16` via `open_hbdec47` + CIC + CORDIC):**
   - `sc16`: `19.000 kHz` stereo pilot locked at **+39.9 dB SNR** (57 kHz RDS `+4.6 dB`)
   - `sc12`: `19.000 kHz` stereo pilot locked at **+39.4 dB SNR** (57 kHz RDS `+3.1 dB`)
+- **Onboard GNSS (`u-blox MAX-M10S`, `ENABLE_GNSS_UART=1`):**
+  - Passive auto-baud locked at 9600 bps -> UHD detects `[GPS] Found a generic NMEA GPS device`
+  - Bidirectional UART verified (`UBX-CFG-VALSET` -> `UBX-ACK-ACK`), stock UHD reads `gps_gpgga` (`$GPGGA,...`), `gps_gprmc` (`$GPRMC,...`), `gps_locked`, and live 1PPS edges via `PPS_IN_INT -> pps_switch -> get_time_last_pps()`.
+- **FX3 Protocol 1:1 Parity:** `VREQ_GET_COMPAT` (`8.1`), `VREQ_LOOP` (`0x22`, 512 B OUT+IN bit-exact), `CLEAR_FEATURE(ENDPOINT_HALT)` on `0x02/0x86/0x04/0x88`, panic auto-recovery hard-reset, and composite USB CDC-ACM (`/dev/ttyACM0`) verified on hardware.
 - **Stock SoapySDR (`driver=uhd`):** `decim=1/2/4`, `wirefmt=sc12` and `sc16` up to `61.44 MS/s` — **0 errors**.
 
 Compile the benchmark tool locally with:
