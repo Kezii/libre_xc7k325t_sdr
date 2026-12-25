@@ -55,7 +55,7 @@ XDC_GNSS       := $(GATEWARE_DIR)/constraints/b210_openxc7_gnss.xdc
 STOCK_BIN      ?=
 
 # Build Options
-ENABLE_GNSS_UART ?= 0
+ENABLE_GNSS_UART ?= 1
 SEED             ?= 1
 THREADS          ?= $(shell nproc 2>/dev/null || echo 4)
 
@@ -83,7 +83,7 @@ INC_DIRS       := $(shell grep '^+incdir+' $(FILELIST) | sed 's|^+incdir+|-I$(RO
 FLIST_DEFINES  := $(shell grep '^+define+' $(FILELIST) | sed 's|^+define+|-D|')
 RTL_SRCS       := $(shell grep -v '^[[:space:]]*#' $(FILELIST) | grep -v '^[[:space:]]*$$' | grep -v '^+' | sed 's|^|$(ROOT)/|')
 
-.PHONY: all sim sim_pps sim_fifo sim_hbdec sim_io sim_dsp sim_sc12 sim_srl synth pnr frames bit bin audit clean
+.PHONY: all sim sim_pps sim_fifo sim_hbdec sim_io sim_dsp sim_sc12 sim_srl sim_uart synth pnr frames bit bin audit clean
 
 all: bin
 
@@ -98,7 +98,7 @@ endif
 # ------------------------------------------------------------------------------
 # Simulation Targets (Icarus Verilog)
 # ------------------------------------------------------------------------------
-sim: sim_pps sim_fifo sim_hbdec sim_io sim_dsp sim_sc12 sim_srl
+sim: sim_pps sim_fifo sim_hbdec sim_io sim_dsp sim_sc12 sim_srl sim_uart
 
 sim_pps: | $(BUILD_DIR)
 	$(IVERILOG) -g2005 -Wall -o $(BUILD_DIR)/tb_pps_switch.vvp \
@@ -151,6 +151,21 @@ sim_srl: | $(BUILD_DIR)
 		$(GATEWARE_DIR)/rtl/open_ip/srl.v \
 		$(GATEWARE_DIR)/tb/tb_axi_fifo_short.v
 	$(VVP) $(BUILD_DIR)/tb_axi_fifo_short.vvp
+
+sim_uart: | $(BUILD_DIR)
+	$(IVERILOG) -g2005 -Wall -DENABLE_GNSS_UART -I$(GATEWARE_DIR)/rtl/open_ip -o $(BUILD_DIR)/tb_cvita_uart.vvp \
+		$(GATEWARE_DIR)/rtl/open_ip/axi_fifo_short.v \
+		$(GATEWARE_DIR)/rtl/open_ip/ram_2port.v \
+		$(GATEWARE_DIR)/rtl/usrp3/lib/fifo/axi_fifo.v \
+		$(GATEWARE_DIR)/rtl/usrp3/lib/fifo/axi_fifo_bram.v \
+		$(GATEWARE_DIR)/rtl/usrp3/lib/fifo/axi_fifo_flop.v \
+		$(GATEWARE_DIR)/rtl/usrp3/lib/fifo/axi_fifo_flop2.v \
+		$(GATEWARE_DIR)/rtl/usrp3/lib/vita_200/context_packet_gen.v \
+		$(GATEWARE_DIR)/rtl/usrp3/lib/wishbone/simple_uart_rx.v \
+		$(GATEWARE_DIR)/rtl/usrp3/lib/wishbone/simple_uart_tx.v \
+		$(GATEWARE_DIR)/rtl/open_ip/cvita_uart.v \
+		$(GATEWARE_DIR)/tb/tb_cvita_uart.v
+	$(VVP) $(BUILD_DIR)/tb_cvita_uart.vvp
 
 # ------------------------------------------------------------------------------
 # Synthesis (Yosys Verilog-2005 mode; do NOT pass -sv due to 'checker' id)

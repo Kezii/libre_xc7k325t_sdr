@@ -59,7 +59,7 @@ gateware/rtl/usrp3/lib/control/simple_spi_core.v
 gateware/rtl/usrp3/lib/control/synchronizer.v
 gateware/rtl/usrp3/lib/control/synchronizer_impl.v
 gateware/rtl/usrp3/lib/control/user_settings.v
-gateware/rtl/usrp3/lib/control_200/cvita_uart.v
+gateware/rtl/open_ip/cvita_uart.v
 gateware/rtl/usrp3/lib/control_200/radio_ctrl_proc.v
 
 # --- Wishbone UART ---

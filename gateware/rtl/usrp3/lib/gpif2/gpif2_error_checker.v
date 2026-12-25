@@ -48,7 +48,9 @@ module gpif2_error_checker
     wire [11:0] seq_id_actual = i_tdata[27:16];
    
    
-    wire obviously_bad_hdr = (hdr_lines32 == 16'h0) || (hdr_lines32 > (1 << SIZE));
+    // Mathematically identical to (hdr_lines32 > (1 << SIZE)) without a second CARRY4 chain
+    wire hdr_gt_max = (|hdr_lines32[15:SIZE+1]) || (hdr_lines32[SIZE] && (|hdr_lines32[SIZE-1:0]));
+    wire obviously_bad_hdr = (hdr_lines32 == 16'h0) || hdr_gt_max;
 
     always @(posedge clk) begin
         if (reset | clear) begin

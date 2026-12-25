@@ -143,6 +143,11 @@ impl Handler for B200Handler {
                 }
                 Some(OutResponse::Accepted)
             }
+            VREQ_LOOP => {
+                let n = data.len().min(self.loop_buf.len());
+                self.loop_buf[..n].copy_from_slice(&data[..n]);
+                Some(OutResponse::Accepted)
+            }
             VREQ_FLUSH_DATA_EPS => {
                 gpif_dma::flush_data_eps();
                 Some(OutResponse::Accepted)

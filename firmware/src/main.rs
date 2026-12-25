@@ -42,9 +42,8 @@ static CDC_STATE: StaticCell<CdcState<'static>> = StaticCell::new();
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
     boot::disable_irq();
-    loop {
-        core::hint::spin_loop();
-    }
+    // Auto-recover to the stock EEPROM bootloader instead of hanging the USB port.
+    gctl::hard_reset();
 }
 
 /// Rust entry point invoked from `boot.rs` (`__fx3_reset_entry`) after TCM, stacks,

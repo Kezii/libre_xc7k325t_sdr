@@ -268,9 +268,9 @@ pub fn vic_ack() {
 pub fn enable_irq() {
     unsafe {
         let mut cpsr: u32;
-        asm!("mrs {r}, cpsr", r = out(reg) cpsr, options(nomem, nostack));
+        asm!("mrs {r}, cpsr", r = out(reg) cpsr, options(nostack, preserves_flags));
         cpsr &= !0x80; // Clear I bit (enable IRQ)
-        asm!("msr cpsr_c, {r}", r = in(reg) cpsr, options(nomem, nostack));
+        asm!("msr cpsr_c, {r}", r = in(reg) cpsr, options(nostack, preserves_flags));
     }
 }
 
@@ -279,9 +279,9 @@ pub fn enable_irq() {
 pub fn disable_irq() {
     unsafe {
         let mut cpsr: u32;
-        asm!("mrs {r}, cpsr", r = out(reg) cpsr, options(nomem, nostack));
+        asm!("mrs {r}, cpsr", r = out(reg) cpsr, options(nostack, preserves_flags));
         cpsr |= 0xC0;
-        asm!("msr cpsr_c, {r}", r = in(reg) cpsr, options(nomem, nostack));
+        asm!("msr cpsr_c, {r}", r = in(reg) cpsr, options(nostack, preserves_flags));
     }
 }
 
@@ -294,13 +294,15 @@ unsafe impl critical_section::Impl for Fx3CriticalSection {
     unsafe fn acquire() -> critical_section::RawRestoreState {
         let cpsr: u32;
         unsafe {
+            // Do NOT pass `nomem`: LLVM must treat IRQ disable as a full memory barrier
+            // so loads/stores inside the critical section are never hoisted outside it.
             asm!(
                 "mrs {cpsr}, cpsr",
                 "orr {tmp}, {cpsr}, #0xC0",
                 "msr cpsr_c, {tmp}",
                 cpsr = out(reg) cpsr,
                 tmp = out(reg) _,
-                options(nomem, nostack)
+                options(nostack, preserves_flags)
             );
         }
         cpsr
@@ -309,10 +311,11 @@ unsafe impl critical_section::Impl for Fx3CriticalSection {
     #[inline]
     unsafe fn release(restore_state: critical_section::RawRestoreState) {
         unsafe {
+            // Do NOT pass `nomem`: prevent LLVM from sinking memory accesses past IRQ enable.
             asm!(
                 "msr cpsr_c, {cpsr}",
                 cpsr = in(reg) restore_state,
-                options(nomem, nostack)
+                options(nostack, preserves_flags)
             );
         }
     }

@@ -4,4 +4,4 @@
 # Concatenate with b210_openxc7.xdc when building with -DENABLE_GNSS_UART
 # ==============================================================================
 set_property -dict {PACKAGE_PIN A14 IOSTANDARD LVCMOS33} [get_ports gps_rxd]
-set_property -dict {PACKAGE_PIN B14 IOSTANDARD LVCMOS33} [get_ports gps_txd]
+set_property -dict {PACKAGE_PIN B14 IOSTANDARD LVCMOS33 PULLTYPE PULLUP} [get_ports gps_txd]
