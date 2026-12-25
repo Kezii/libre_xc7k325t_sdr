@@ -4,7 +4,6 @@
 
 - **Zero Vivado. Zero Xilinx proprietary `.xci`/`.edif` IP cores.**
 - **Zero Cypress FX3 SDK. Zero ThreadX RTOS blobs.**
-- **100% volatile RAM-only loading** — stock FX3 EEPROM bootloader stays untouched; power-cycle or `b2xx_fx3_utils -D` always returns cleanly to stock.
 - **100% drop-in compatible** with stock **UHD** (`uhd_usrp_probe`, `multi_usrp`) and stock **SoapySDR** (`driver=uhd`, including `wirefmt=sc12` and `sc16`).
 - **Proven on real hardware** up to **384.84 MB/s full-duplex** (96.2% of the 400 MB/s GPIF II 32-bit @ 100 MHz bus ceiling) with **zero overflows, zero underruns, zero sequence errors, zero timestamp gaps**, plus real over-the-air WBFM stereo demodulation (`19.000 kHz` stereo pilot at **+39.9 dB SNR**).
 
@@ -22,7 +21,7 @@ Host PC (Linux / UHD / SoapySDR)
 │  • 39.9 KB firmware (4.5× smaller than stock 182 KB)     │
 │  • Zero-copy AUTO DMA (8×16 KB TX + 8×16 KB RX)          │
 │  • Optional composite USB CDC-ACM debug serial console   │
-│  • EEPROM write protection enabled by default (STALL)    │
+│  • Optional `allow-eeprom-write` feature for EEPROM ops  │
 └───────────────────────────┬──────────────────────────────┘
                             │  32-bit @ 100 MHz GPIF II (400 MB/s)
                             ▼
@@ -35,7 +34,7 @@ Host PC (Linux / UHD / SoapySDR)
 │  • Fixed lossless `sc12` packing (fixes upstream Ettus   │
 │    `12'h3FF -> 12'h7FF` saturation bug + unpacker reset) │
 │  • Zero SRL primitives (`RAM32M` FWFT + reg shift regs)  │
-│  • Optional `ENABLE_GNSS_UART=1` for onboard MAX-M10S    │
+│  • Auto-baud GNSS UART (`ENABLE_GNSS_UART=1`) + 1PPS     │
 └───────────────────────────┬──────────────────────────────┘
                             │  12-bit CMOS DDR (up to 61.44 MHz)
                             ▼
@@ -50,12 +49,12 @@ Host PC (Linux / UHD / SoapySDR)
 |---|---|
 | `firmware/` | Pure Rust `no_std` + Embassy FX3 USB 3.0 firmware (`armv5te-fx3-none-eabi`), bare-metal HAL (`gctl`, `gpio`, `i2c`, `spi`, `gpif_dma`, `usb`), UHD B200 protocol handler, GPIF II state table, Intel HEX validator |
 | `gateware/rtl/open_ip/` | Clean-room open-source replacements for all Xilinx/CoreGen IP cores (`b200_clk_gen`, `b200_io`, `open_async_fifo_fwft`, `fifo_4k_2clk`, `fifo_short_2clk`, `open_hbdec47`, `hbdec1`, `hbdec2`, `MULT_MACRO`, `add_then_mac`, `axi_fifo_short`, `srl`, plus fixed `chdr_16sc_to_12sc`, `chdr_12sc_to_16sc`, `clip_reg`, `ram_2port`) |
-| `gateware/rtl/top/b200.v` | Clean-room adapted Kintex-7 top-level (139 active pins, optional GNSS UART) |
+| `gateware/rtl/top/b200.v` | Clean-room adapted Kintex-7 top-level (141 active pins with GNSS UART enabled by default) |
 | `gateware/rtl/usrp3/` | Vendored LGPL-3.0-or-later Ettus USRP3 core/DSP/VITA/GPIF2 Verilog modules |
 | `gateware/rtl/board/` | OpenSourceSDRLab B210 Kintex-7 board helpers (`edge_detect.v`, `pps_switch.v`) |
 | `gateware/constraints/` | OpenXC7 XDC constraints (`b210_openxc7.xdc` + optional `b210_openxc7_gnss.xdc`) |
-| `gateware/tb/` | Self-checking Icarus Verilog testbenches (7 testbenches + `hb47.coe` bit-exact verifier) |
-| `tools/` | `gpif_gen.py` (GPIF II XML-to-Rust compiler), `bit2bin.py` (`.bit` → raw `.bin` + `bitread` verifier), `audit_fasm.py` (electrical/pinout safety auditor), `gnss_ubx_init.py` (volatile RAM-only u-blox MAX-M10S UHD/1PPS setup), `bench_b210.cpp` (UHD throughput & integrity benchmark) |
+| `gateware/tb/` | Self-checking Icarus Verilog testbenches (8 testbenches + `hb47.coe` bit-exact verifier) |
+| `tools/` | `gpif_gen.py` (GPIF II XML-to-Rust compiler), `bit2bin.py` (`.bit` → raw `.bin` + `bitread` verifier), `audit_fasm.py` (electrical/pinout safety auditor), `gnss_ubx_init.py` (u-blox MAX-M10S UHD/1PPS setup), `bench_b210.cpp` (UHD throughput & integrity benchmark) |
 
 ---
 
@@ -67,7 +66,7 @@ Host PC (Linux / UHD / SoapySDR)
    Because the AD9361 ADC/DAC is natively 12-bit, `sc16` wastes 25% of USB/GPIF bandwidth on 4 padding bits per I/Q component at `decim=1`. Lossless `sc12` cuts wire bandwidth by 25%, unlocking **full 61.44 MS/s 1R1T** and **full 30.72 MS/s × 2 2R2T simultaneous RX+TX** (`369.47 MB/s` over USB 3.0) with zero errors.
 3. **Lightweight, Flexible Rust + Embassy FX3 Firmware (`39.9 KB`):**
    - `bMaxBurst = 15` (16 KB USB 3.0 SuperSpeed bursts) and `8 × 16 KB` AUTO DMA rings in both directions (`256 KB` SRAM total).
-   - **EEPROM write protection by default:** Vendor command `0xBA` returns STALL unless compiled with `--features allow-eeprom-write`.
+   - **Optional EEPROM write support:** Vendor command `0xBA` (`VREQ_EEPROM_WRITE`) is disabled by default; enable it with `--features allow-eeprom-write` when programming the board's I2C EEPROM.
    - **Composite USB devices:** Build with `--features cdc-debug` (`make -C firmware cdc`) to expose a Linux `/dev/ttyACM0` debug console alongside all 5 UHD interfaces over the same USB 3.0 link.
 4. **Onboard GNSS (`u-blox MAX-M10S`) with Auto-Baud UART & Hardware 1PPS:**
    - Enabled by default (`ENABLE_GNSS_UART=1`, pins `A14`/`B14` with `PULLTYPE PULLUP`).
@@ -109,7 +108,7 @@ Outputs:
 - Python 3
 
 ```bash
-# 1. Run all 7 self-checking Verilog testbenches + hb47.coe verification
+# 1. Run all 8 self-checking Verilog testbenches + hb47.coe verification
 make -C gateware sim OSS_CAD_BIN=/path/to/oss-cad-suite/bin
 
 # 2. Synthesize, Place & Route, generate raw .bin, and run pinout safety audit
@@ -118,8 +117,8 @@ make -C gateware bin audit \
   OPENXC7_DIR=/path/to/openxc7 \
   THREADS=$(nproc)
 
-# Optional: enable onboard u-blox MAX-M10S GNSS UART (pins A14/B14)
-make -C gateware bin audit ENABLE_GNSS_UART=1 ...
+# Optional: disable onboard GNSS UART (revert to stock 139-pin footprint)
+make -C gateware bin audit ENABLE_GNSS_UART=0 ...
 ```
 
 Output:
@@ -127,17 +126,23 @@ Output:
 
 ---
 
-## Volatile RAM-Only Loading (Safe — Never Writes EEPROM)
-
-Both FX3 runtime firmware and Kintex-7 gateware load strictly into volatile SRAM. Your board's EEPROM bootloader is never modified.
+## Loading & Usage
 
 ```bash
-# Reset FX3 to stock EEPROM bootloader (if already running another FW)
+# Optional: reset FX3 to bootloader if another runtime FW is already loaded
 /usr/lib/uhd/utils/b2xx_fx3_utils -D
 
-# Load Rust/Embassy FX3 firmware + OpenXC7 Kintex-7 gateware into volatile RAM
+# Load Rust/Embassy FX3 firmware + OpenXC7 Kintex-7 gateware via UHD
 uhd_usrp_probe --args="fw=$(pwd)/firmware/build/usrp_b200_fw.hex,fpga=$(pwd)/gateware/build/usrp_b210_fpga.bin"
+
+# Optional: configure onboard u-blox MAX-M10S talker ID ($GP) for stock UHD gps_gpgga/gps_gprmc sensors
+python3 tools/gnss_ubx_init.py
 ```
+
+### Flashing Notes
+
+- **Kintex-7 FPGA:** The B210 board has no SPI configuration flash attached to the FPGA (`M[2:0] = 111`, Slave Serial only), so the FPGA bitstream (`.bin`) is always loaded over USB via the FX3 at runtime (same as stock Vivado bitstreams).
+- **FX3 I2C EEPROM (`AT24C256C`, 32 KB):** To enable I2C EEPROM writes (`VREQ_EEPROM_WRITE` `0xBA`, e.g., for `usrp_burn_mb_eeprom` or `b2xx_fx3_utils -B`), build the firmware with `CARGO_FLAGS="--features allow-eeprom-write"`. Note that the `AT24C256C` reserves `0x7F00..0x7FFF` for UHD board metadata, leaving `32,512` bytes (`0x0000..0x7EFF`) for a Cypress `.img` boot image (whereas the full runtime firmware `.elf` is currently ~40 KB).
 
 ### Stock SoapySDR Usage (`wirefmt=sc12`)
 
@@ -193,9 +198,8 @@ g++ -O2 -std=c++17 tools/bench_b210.cpp -luhd -pthread -o tools/bench_b210
 
 ---
 
-## Safety Notice
+## RF Safety
 
-- **Never flash EEPROM (`b2xx_fx3_utils -B` / `-u`)** unless you intentionally want to replace the factory bootloader and have a recovery plan.
 - Always use a dummy load / attenuator or `0 dB` TX gain with zero-amplitude waveforms when running throughput tests.
 
 ---
