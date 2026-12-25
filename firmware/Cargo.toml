@@ -1,0 +1,28 @@
+[package]
+name = "b210-fx3-fw"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[features]
+default = []
+cdc-debug = []
+allow-eeprom-write = []
+
+[dependencies]
+embassy-executor = { version = "0.10.0", default-features = false, features = ["platform-spin", "executor-thread"] }
+embassy-usb = { git = "https://github.com/embassy-rs/embassy", rev = "8d6bfc1a2c7ca3bc932d3f9ac899db6d81b7508f", default-features = false, features = ["device", "superspeed", "max-interface-count-8", "max-handler-count-8"] }
+embassy-usb-driver = { git = "https://github.com/embassy-rs/embassy", rev = "8d6bfc1a2c7ca3bc932d3f9ac899db6d81b7508f", default-features = false }
+embassy-sync = { git = "https://github.com/embassy-rs/embassy", rev = "8d6bfc1a2c7ca3bc932d3f9ac899db6d81b7508f", default-features = false }
+embassy-futures = { git = "https://github.com/embassy-rs/embassy", rev = "8d6bfc1a2c7ca3bc932d3f9ac899db6d81b7508f", default-features = false }
+critical-section = { version = "1.2", features = ["restore-state-u32"] }
+portable-atomic = { version = "1.10", default-features = false, features = ["critical-section"] }
+heapless = { version = "0.9", default-features = false, features = ["portable-atomic"] }
+static_cell = "2.1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+debug = true
+panic = "abort"

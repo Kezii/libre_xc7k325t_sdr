@@ -1,0 +1,22 @@
+# Build artifacts
+firmware/build/
+firmware/target/
+gateware/build/
+tools/bench_b210
+
+# Toolchains & local downloads
+toolchains/
+*.bit
+*.bin
+*.frames
+*.fasm
+*.vvp
+*.vcd
+*.log
+
+# Python / OS / Editor
+__pycache__/
+*.pyc
+.DS_Store
+*.swp
+*~

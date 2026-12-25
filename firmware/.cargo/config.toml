@@ -1,0 +1,13 @@
+[build]
+target = "armv5te-fx3-none-eabi.json"
+
+[target.'cfg(target_arch = "arm")']
+rustflags = [
+    "-C", "relocation-model=static",
+    "-C", "link-arg=-Tlink.ld",
+]
+
+[unstable]
+build-std = ["core"]
+build-std-features = ["compiler-builtins-mem"]
+json-target-spec = true
